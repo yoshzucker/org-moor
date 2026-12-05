@@ -927,6 +927,7 @@ What is printed is a link to the source named by its title,
 [[moor:ID][TITLE]], then what to read of it and its replica, as
 `org-moor-agent-state-lines' tells them.  With --server, the Emacs whose
 server FILE is is told of a replica awaited, so that the user sees it."
+  (org-moor--batch-decode-arguments)
   (let* ((options (org-moor--batch-options))
          (sources (expand-file-name (or (pop command-line-args-left)
                                         (error "org-moor: no sources directory"))))

@@ -404,24 +404,59 @@ is: text, Markdown and PDF need nothing."
 
 (defun org-moor-argument-coding ()
   "Return the coding a program is given its arguments in.
-On Windows that is the system's code page, cp932 in Japanese, which is
-not what Emacs encodes them by unless told: a name that is not ASCII
-would arrive as another.  A character the code page lacks cannot be
-given at all.  Elsewhere, UTF-8."
-  (or (and (eq system-type 'windows-nt) locale-coding-system) 'utf-8))
+On Windows that is the ANSI code page, cp932 in Japanese: Emacs starts a
+program with its arguments in it, and is itself started so.  It is not
+`locale-coding-system', which under --batch follows the console's code
+page instead -- UTF-8 in a console set to it -- and by which a name that
+is not ASCII would arrive as another.  A character the code page lacks
+cannot be given at all.  Elsewhere, UTF-8."
+  (or (and (eq system-type 'windows-nt)
+           (or (and (boundp 'w32-ansi-code-page)
+                    (let ((coding (intern (format "cp%d" w32-ansi-code-page))))
+                      (and (coding-system-p coding) coding)))
+               locale-coding-system))
+      'utf-8))
+
+(defun org-moor--batch-decode-arguments ()
+  "Decode `command-line-args-left' by the coding Emacs was given them in.
+Emacs decodes its arguments by `locale-coding-system', which on Windows
+under --batch is the console's code page, though they are given in the
+ANSI one, `org-moor-argument-coding': where the two differ, words and
+names that are not ASCII arrive as bytes.  They are taken back to those
+bytes and decoded again.  Called by a batch command before it reads its
+arguments."
+  (let ((given (org-moor-argument-coding)))
+    (when (and (eq system-type 'windows-nt)
+               (not (coding-system-equal (coding-system-base given)
+                                         (coding-system-base locale-coding-system))))
+      (setq command-line-args-left
+            (mapcar (lambda (arg)
+                      (decode-coding-string
+                       (encode-coding-string arg locale-coding-system t) given t))
+                    command-line-args-left)))))
 
 (defun org-moor--process-string (program &rest args)
-  "Return what PROGRAM prints with ARGS, or signal with what it complained."
+  "Return what PROGRAM prints with ARGS, or signal with what it complained.
+What it prints is read as UTF-8; what it complains of, apart, in the
+coding it is given its arguments in, as a program on Windows writes its
+errors and the names in them."
   (unless (executable-find program)
     (user-error "org-moor: %s is not installed" program))
-  (with-temp-buffer
-    (let ((status (let ((coding-system-for-read 'utf-8)
-                        (coding-system-for-write (org-moor-argument-coding)))
-                    (apply #'call-process program nil t nil args))))
-      (unless (eq status 0)
-        (user-error "org-moor: %s failed: %s" program
-                    (string-trim (buffer-string))))
-      (buffer-string))))
+  (let ((errors (make-temp-file "org-moor-errors")))
+    (unwind-protect
+        (with-temp-buffer
+          (let ((status (let ((coding-system-for-read 'utf-8)
+                              (coding-system-for-write (org-moor-argument-coding)))
+                          (apply #'call-process program nil (list t errors) nil args))))
+            (unless (eq status 0)
+              (user-error "org-moor: %s failed: %s" program
+                          (string-trim
+                           (with-temp-buffer
+                             (let ((coding-system-for-read (org-moor-argument-coding)))
+                               (insert-file-contents errors))
+                             (buffer-string)))))
+            (buffer-string)))
+      (delete-file errors))))
 
 (defun org-moor-pandoc (file)
   "Return FILE turned into Markdown by pandoc, beside it."
@@ -567,6 +602,7 @@ arguments, before it does anything."
 
 Prints `Found', `Not found', or `No replica yet'; see
 `org-moor-words-in-replica'."
+  (org-moor--batch-decode-arguments)
   (let* ((sources (expand-file-name (or (pop command-line-args-left)
                                         (error "org-moor: no sources directory"))))
          (link (or (pop command-line-args-left) (error "org-moor: no moor:ID")))

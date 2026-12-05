@@ -649,11 +649,33 @@ cannot be reached, the source is taken all the same."
     (should (string-match-p (concat "-f org-moor-batch-find " sources " moor:ID WORDS\\'")
                             (org-moor-batch-find-command "/tmp/s/")))))
 
+(defvar w32-ansi-code-page)
+
 (ert-deftest org-moor-test-argument-coding ()
-  (let ((system-type 'windows-nt) (locale-coding-system 'cp932))
+  "On Windows, a program is given its arguments in the ANSI code page,
+whatever the console's, which --batch takes `locale-coding-system' from."
+  (let ((system-type 'windows-nt) (w32-ansi-code-page 932) (locale-coding-system 'utf-8))
     (should (eq (org-moor-argument-coding) 'cp932)))
   (let ((system-type 'darwin))
     (should (eq (org-moor-argument-coding) 'utf-8))))
+
+(ert-deftest org-moor-test-batch-decode-arguments ()
+  "Arguments given in cp932 but decoded by a UTF-8 console's code page are
+read as they were typed, a circled digit among them; where the two agree
+they are left alone."
+  (let* ((typed '("C:/資料①" "説明の本文" "moor:ab"))
+         (as-decoded (mapcar (lambda (arg)
+                               (decode-coding-string (encode-coding-string arg 'cp932) 'utf-8 t))
+                             typed)))
+    (let ((system-type 'windows-nt) (w32-ansi-code-page 932) (locale-coding-system 'utf-8)
+          (command-line-args-left as-decoded))
+      (should-not (equal as-decoded typed))
+      (org-moor--batch-decode-arguments)
+      (should (equal command-line-args-left typed)))
+    (let ((system-type 'windows-nt) (w32-ansi-code-page 932) (locale-coding-system 'cp932)
+          (command-line-args-left typed))
+      (org-moor--batch-decode-arguments)
+      (should (equal command-line-args-left typed)))))
 
 (ert-deftest org-moor-test-batch-refuses-what-it-does-not-take ()
   "The batch commands refuse arguments after their own, which Emacs would
