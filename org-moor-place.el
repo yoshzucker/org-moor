@@ -523,6 +523,50 @@ other files keep their names, which are only names."
     (message "org-moor: titled %s%s" title
              (if (> n 0) (format "; %d link%s here renamed" n (if (= n 1) "" "s")) ""))))
 
+;;;; A replica's name
+
+(defun org-moor--name-without-copy-number (name)
+  "Return NAME without the number a download names a second copy with.
+\"Report (1).pdf\" is \"Report.pdf\"; a NAME without one is itself."
+  (let ((ext (file-name-extension name t)))
+    (concat (replace-regexp-in-string " ?([0-9]+)\\'" ""
+                                      (file-name-sans-extension name))
+            ext)))
+
+;;;###autoload (autoload 'org-moor-rename-replica "org-moor" nil t)
+(defun org-moor-rename-replica (record name)
+  "Rename the replica of the source RECORD to NAME, in its directory and record.
+What it was made readable as is made again, under the new name; a buffer
+showing it shows it there.  Interactively, the source of the link at
+point, of the replica shown, or one the heading links to, and NAME is
+read, the name without a download's copy number, \" (1)\", offered."
+  (interactive
+   (let* ((record (org-moor--record-at-point))
+          (old (or (plist-get record :replica-file)
+                   (user-error "org-moor: %s has no replica" (plist-get record :title)))))
+     (list record (read-string "Rename replica to: "
+                               (org-moor--name-without-copy-number old)))))
+  (let* ((old (or (plist-get record :replica)
+                  (user-error "org-moor: %s has no replica" (plist-get record :title))))
+         (name (string-trim name))
+         (new (expand-file-name name (plist-get record :dir))))
+    (when (or (string-empty-p name) (string-match-p "[/\\\\]" name))
+      (user-error "org-moor: not a file name: %s" name))
+    (unless (equal old new)
+      ;; A name changed only in case is the same file where case is not
+      ;; told apart, as on Windows and macOS.
+      (let ((case-only (string-equal-ignore-case old new)))
+        (when (and (file-exists-p new) (not case-only))
+          (user-error "org-moor: %s is already there" name))
+        (rename-file old new case-only))
+      (dolist (buffer (buffer-list))
+        (when (equal (buffer-file-name buffer) old)
+          (with-current-buffer buffer
+            (set-visited-file-name new t t))))
+      (org-moor-make-machine-readable
+       (org-moor-record-set record :replica-file name)))
+    (message "org-moor: the replica of %s is %s" (plist-get record :title) name)))
+
 ;;;; Reading beside the heading
 
 (declare-function evil-define-key* "evil-core")

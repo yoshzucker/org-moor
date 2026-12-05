@@ -46,7 +46,8 @@ org-moor needs [[https://github.com/yoshzucker/org-dock][org-dock]], which takes
   :commands (org-moor-take-clipboard org-moor-take-file org-moor-take-url
              org-moor-noter org-moor-insert-place org-moor-insert-quote
              org-moor-jump org-moor-sweep org-moor-set-title
-             org-moor-set-origin org-moor-set-replica org-moor-keep-replica
+             org-moor-set-origin org-moor-set-replica org-moor-rename-replica
+             org-moor-keep-replica
              org-moor-awaiting)
   :hook (org-mode . org-moor-eldoc-setup)
   :init
@@ -205,6 +206,7 @@ The settings most worth giving:
 | ~org-moor-set-title~               | give a source another title                                  |
 | ~org-moor-set-origin~              | give the sources in the region (or at point) an origin       |
 | ~org-moor-set-replica~             | give a source a file as its replica (one downloaded by hand) |
+| ~org-moor-rename-replica~          | rename a source's replica, a download's " (1)" offered away  |
 | ~org-moor-keep-replica~            | keep a replica, from its origin, of sources that have none   |
 | ~org-moor-sweep~                   | what piled up, as one Dired buffer, newest first             |
 | ~org-moor-put-away~                | move files into a directory of yours (and take them)         |

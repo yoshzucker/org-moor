@@ -259,6 +259,28 @@ named by the old one, their places kept."
       (should (string-match-p (regexp-quote (format "[[moor:%s::rule two][House rules “rule two”]]" id)) (buffer-string)))
       (should (string-match-p (regexp-quote "[my words]]") (buffer-string))))))
 
+(ert-deftest org-moor-test-rename-replica ()
+  "A replica is renamed in its directory and its record, the copy number a
+download gave it offered away; a name already there is refused."
+  (should (equal (org-moor--name-without-copy-number "資料① (1).pptx") "資料①.pptx"))
+  (should (equal (org-moor--name-without-copy-number "Report(12).pdf") "Report.pdf"))
+  (should (equal (org-moor--name-without-copy-number "rules.txt") "rules.txt"))
+  (org-moor-test--with-notes ""
+    (let* ((record (org-moor-test--with-replica "Rules" "rules (1).txt" "rule one\n"))
+           (old (plist-get record :replica))
+           (id (plist-get record :id)))
+      (org-moor-rename-replica record "rules.txt")
+      (let ((now (org-moor-record id)))
+        (should (equal (plist-get now :replica-file) "rules.txt"))
+        (should (file-exists-p (plist-get now :replica)))
+        (should (equal (plist-get now :replica-via) "file")))
+      (should-not (file-exists-p old))
+      (with-temp-file (expand-file-name "other.txt" (plist-get record :dir)))
+      (should-error (org-moor-rename-replica (org-moor-record id) "other.txt")
+                    :type 'user-error)
+      (should-error (org-moor-rename-replica (org-moor-record id) "../x.txt")
+                    :type 'user-error))))
+
 (ert-deftest org-moor-test-set-origin ()
   "The sources linked in a region are given one origin together."
   (org-moor-test--with-source
