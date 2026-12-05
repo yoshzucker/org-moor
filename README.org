@@ -180,6 +180,8 @@ The settings most worth giving:
 - ~org-moor-downloads-directory~: where the browser saves, where a replica
   is waited for.
 - ~org-moor-directory-roots~: where ~org-moor-put-away~ offers to put files.
+- ~org-moor-title-with-extension~: title a source taken by its file's name
+  with the extension, "Report.pdf" rather than "Report".
 - ~org-file-apps~, Org's: which replicas Emacs reads, and which the system
   opens.  Org's default opens a PDF outside Emacs; to read one in Emacs,
   by pdf-tools or DocView, at the page a link's words are on:

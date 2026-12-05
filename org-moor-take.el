@@ -400,6 +400,18 @@ and ORIGIN."
 
 ;;;; Files
 
+(defcustom org-moor-title-with-extension nil
+  "Non-nil to title a source taken by its file's name with the extension.
+\"Report.pdf\" rather than \"Report\": the title offered for a file, and
+for a URL spelled as one, and the one given when none is."
+  :type 'boolean
+  :group 'org-moor)
+
+(defun org-moor-title-of-file-name (name)
+  "Return the title a source is given by the file NAME.
+NAME without its extension, unless `org-moor-title-with-extension'."
+  (if org-moor-title-with-extension name (file-name-sans-extension name)))
+
 (defcustom org-moor-move-directories nil
   "Directories whose files are moved when taken; files elsewhere are copied.
 These are the places things pile up -- downloads, a desktop -- where taking
@@ -427,13 +439,14 @@ one than its name -- a document's own title, sent from outside Emacs.")
 
 (defun org-moor-take-file-to (file sources &optional title via move origin)
   "Take FILE into SOURCES as a source titled TITLE, and return its record.
-The replica is FILE moved there with MOVE, else copied.  TITLE is the file's
-name without its extension when nil; VIA says how it arrived, `file' when
-nil; ORIGIN is where it came from, FILE itself when nil.  Nothing is
-written in Org: a link to it is the caller's, with `org-moor-link'."
+The replica is FILE moved there with MOVE, else copied.  TITLE is
+`org-moor-title-of-file-name' of the file's name when nil; VIA says how
+it arrived, `file' when nil; ORIGIN is where it came from, FILE itself
+when nil.  Nothing is written in Org: a link to it is the caller's, with
+`org-moor-link'."
   (let* ((file (expand-file-name file))
          (name (file-name-nondirectory file))
-         (record (org-moor-new-source (or title (file-name-sans-extension name))
+         (record (org-moor-new-source (or title (org-moor-title-of-file-name name))
                                       (or origin file) sources))
          (replica (expand-file-name name (plist-get record :dir))))
     (condition-case err
@@ -474,7 +487,7 @@ Interactively FILE is the one at point in Dired, else read.  One
          (move (if flip (not (org-moor-move-p file)) (org-moor-move-p file)))
          (title (read-string (format "Title (%s): " (if move "move" "copy"))
                              (or org-moor--default-title
-                                 (file-name-sans-extension name))))
+                                 (org-moor-title-of-file-name name))))
          (link (org-moor--take-at
                 (org-moor--target pick) title
                 (lambda (sources)
@@ -754,11 +767,12 @@ one when asked; see `org-moor-wait-for-replica'."
 (defun org-moor-take-url-to (url sources &optional title)
   "Take URL into SOURCES as a source titled TITLE, and return its record.
 Its replica is awaited: nothing is fetched.  TITLE is the file's name,
-for a URL spelled as one, else the URL, when nil.  Nothing is written in
+by `org-moor-title-of-file-name', for a URL spelled as one, else the
+URL, when nil.  Nothing is written in
 Org."
   (let* ((url (org-moor-url-unwrap url))
          (name (org-moor-url-file-name url))
-         (title (or title (and name (file-name-sans-extension name)) url)))
+         (title (or title (and name (org-moor-title-of-file-name name)) url)))
     (org-moor-new-source title url sources)))
 
 ;;;###autoload (autoload 'org-moor-take-url "org-moor" nil t)
@@ -798,7 +812,7 @@ was taken."
           nil)
       (let* ((name (org-moor-url-file-name url))
              (title (read-string "Title: " (or title
-                                               (and name (file-name-sans-extension name)))))
+                                               (and name (org-moor-title-of-file-name name)))))
              (record nil)
              (link (org-moor--take-at (org-moor--target pick) title
                                       (lambda (sources)

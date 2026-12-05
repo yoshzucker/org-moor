@@ -649,6 +649,22 @@ cannot be reached, the source is taken all the same."
     (should (string-match-p (concat "-f org-moor-batch-find " sources " moor:ID WORDS\\'")
                             (org-moor-batch-find-command "/tmp/s/")))))
 
+(ert-deftest org-moor-test-title-with-extension ()
+  "A source taken by its file's name is titled without the extension, or
+with it when so set."
+  (org-moor-test--with-notes ""
+    (let* ((file (expand-file-name "Report (1).pdf" dir)))
+      (with-temp-file file (insert "%PDF"))
+      (should (equal (plist-get (org-moor-take-file-to file (org-moor-sources)) :title)
+                     "Report (1)"))
+      (let ((org-moor-title-with-extension t))
+        (should (equal (plist-get (org-moor-take-file-to file (org-moor-sources)) :title)
+                       "Report (1).pdf"))
+        (should (equal (plist-get (org-moor-take-url-to "https://x.com/a/deck.pptx"
+                                                        (org-moor-sources))
+                                  :title)
+                       "deck.pptx"))))))
+
 (defvar w32-ansi-code-page)
 
 (ert-deftest org-moor-test-argument-coding ()
